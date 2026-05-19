@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { getInstamojoHeaders, INSTAMOJO_BASE_URL } from '@/lib/instamojo';
 
 export async function POST(request: Request) {
@@ -65,8 +66,15 @@ export async function POST(request: Request) {
 
     const paymentRequest = data.payment_request;
 
-    // Store payment request in database for tracking
-    await supabase.from('payment_requests').insert({
+    // Store payment request in database for tracking.
+    // payment_requests is server-only (no anon/authenticated grants), so this
+    // write goes through the service-role client. auth/user_premium above stay
+    // on the SSR client since user_premium remains client-accessible.
+    const supabaseAdmin = createAdminClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
+    await supabaseAdmin.from('payment_requests').insert({
       user_id: user.id,
       payment_request_id: paymentRequest.id,
       amount: 1200,

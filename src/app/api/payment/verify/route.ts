@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createClient } from '@supabase/supabase-js';
 import { getInstamojoHeaders, INSTAMOJO_BASE_URL } from '@/lib/instamojo';
 
 export async function GET(request: Request) {
@@ -35,8 +35,13 @@ export async function GET(request: Request) {
       return NextResponse.redirect(`${baseUrl}/premium?error=payment_failed`);
     }
 
-    // Update database
-    const supabase = await createClient();
+    // Update database via service-role: payment_requests is server-only (no
+    // anon/authenticated grants). Authorization here is the Instamojo API
+    // verification above + the unique payment_request_id, not a user session.
+    const supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
 
     // Update payment request status
     await supabase
